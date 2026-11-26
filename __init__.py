@@ -1,10 +1,32 @@
-"""Automated checks for the Teradata coding-standards checklist (Set-1)."""
-from .config import Config
-from .models import Finding, Level, RuleResult, ScriptReport, Status
-from .runner import SET_1, review_file, review_text
+"""Rule registry. Each rule is a function(ctx) -> list[Finding]; it may raise NotApplicable."""
+from __future__ import annotations
 
-__version__ = "0.2.0"
-__all__ = [
-    "Config", "Finding", "Level", "RuleResult", "ScriptReport", "Status",
-    "SET_1", "review_file", "review_text",
-]
+from dataclasses import dataclass
+from typing import Callable, Dict, List
+
+from ..models import Finding
+from ..script import ScriptContext
+
+
+@dataclass
+class RuleDef:
+    rule_id: int          # matches the ID column in 'Coding Standards-TD'
+    title: str
+    func: Callable[[ScriptContext], List[Finding]]
+
+
+REGISTRY: Dict[int, RuleDef] = {}
+
+
+def rule(rule_id: int, title: str):
+    def deco(func):
+        if rule_id in REGISTRY:
+            raise ValueError(f"Duplicate rule id {rule_id}")
+        REGISTRY[rule_id] = RuleDef(rule_id, title, func)
+        return func
+
+    return deco
+
+
+# import for side effects (registration)
+from . import documentation, performance, security, sql_design, table_design  # noqa: E402,F401
